@@ -4,6 +4,7 @@ import {requireConfiguredModel} from "@/lib/security/trusted-registry";
 import {NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
 import {reviewInstructions, validateEvidenceIds} from "@/lib/ai/agent-foundation";
+import {verifiedMfaSubject} from "@/lib/security/session-scope";
 
 export const runtime="nodejs";
 export const maxDuration=120;
@@ -52,7 +53,8 @@ export async function POST(request:Request){
 
   const {data:claims}=await supabase.auth.getClaims();
   if(!claims?.claims)return NextResponse.json({error:"Sign in is required."},{status:401});
-  const userId=String(claims.claims.sub);
+  const userId=verifiedMfaSubject(claims.claims);
+  if(!userId)return NextResponse.json({error:"Verified MFA session required.",code:"MFA_REQUIRED"},{status:403});
 
   const body=await request.json().catch(()=>null) as {contractId?:string;objective?:string}|null;
   if(!body?.contractId)return NextResponse.json({error:"Contract is required."},{status:400});
