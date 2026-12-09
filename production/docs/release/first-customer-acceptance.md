@@ -91,7 +91,7 @@ Baseline inspected: `dev/gap-agent-foundation`, commit `d306f0bd8e99f953385a993d
 
 ## 6. Tenant isolation, security, recovery and independent acceptance
 
-**Observed:** 33 public tables, RLS enabled on inspected application tables, private helper functions and scoped policies exist. Supabase security advisor returned no findings; performance advisor returned two warnings on `team_invitations` (auth RLS init plan and multiple permissive SELECT policies). No Edge Functions are deployed. No security certification is claimed.
+**Observed:** 33 public tables, RLS enabled on inspected application tables, private helper functions and scoped policies exist. Supabase security advisor returned no findings. The two initial `team_invitations` performance warnings were resolved in staging by removing a redundant invitee SELECT policy; the post-change performance advisor returned zero warnings. No Edge Functions are deployed. No security certification is claimed.
 
 **Acceptance tests**
 - [ ] Two synthetic organizations: test SELECT/INSERT/UPDATE/DELETE across every tenant-owned table with mismatched org/project/parent IDs.
@@ -102,7 +102,7 @@ Baseline inspected: `dev/gap-agent-foundation`, commit `d306f0bd8e99f953385a993d
 - [ ] Verify MFA and role restrictions for every sensitive API and database mutation.
 - [ ] Verify append-only audit behavior, no self-approval, immutable source revisions and evidence deletion policy.
 - [ ] Test backup restore, point-in-time recovery, secrets rotation, provider outage and incident response.
-- [ ] Resolve or document the two team_invitations performance warnings.
+- [x] Resolve the two `team_invitations` performance warnings in staging; post-change advisor reports zero warnings. Continue regression-testing invitation visibility.
 - [ ] Independent penetration test, accessibility review and data protection/legal applicability review.
 
 **Blockers:** tenant negative tests, storage tests, view/function/grant inventory, restore drill and independent review not evidenced.
@@ -127,7 +127,7 @@ Baseline inspected: `dev/gap-agent-foundation`, commit `d306f0bd8e99f953385a993d
 - Vercel staging deployment was previously reported READY and SSO-protected. `GAP_GRAPH_MODE=synthetic-staging`; `GAP_GRAPH_DATABASE_URL` was empty. The synthetic graph is not the customer system of record.
 - Supabase staging schema contains 33 public tables; customer/auth/workspace records were empty at last check, which is expected for pre-launch.
 - No Edge Functions are deployed.
-- Supabase security advisor: no current findings; performance warnings on `team_invitations`.
+- Supabase security advisor: no current findings. The `team_invitations` performance warnings were resolved in staging; post-change performance advisor returned zero warnings.
 - Browser test execution was not available because the connected browser context was absent.
 - No production configuration or production data changed.
 
