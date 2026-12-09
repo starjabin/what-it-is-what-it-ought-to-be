@@ -29,17 +29,17 @@ Baseline inspected: `dev/gap-agent-foundation`, commit `d306f0bd8e99f953385a993d
 
 ## 2. Organization, project and contract onboarding
 
-**Observed:** `POST /api/onboarding` requires verified MFA and calls atomic `bootstrap_workspace_v3`; schema includes organizations, organization_members, projects and contracts. The production path is not browser-tested.
+**Observed:** `POST /api/onboarding` requires verified MFA and calls atomic `bootstrap_workspace_v3`; schema includes organizations, organization_members, projects and contracts. Staging initially denied authenticated EXECUTE on this RPC. Migrations 016/017 now grant authenticated-only execution, source owner email from the verified JWT in the guarded owner trigger, and limit profile updates to permitted columns. The disposable PostgreSQL CI fixture now exercises the real RPC under restrictive candidate policies with a synthetic AAL2 identity: organization, owner membership, project, contract and idempotent retry passed. This is not a live Supabase Auth/browser test.
 
 **Acceptance tests**
-- [ ] User A completes onboarding and receives exactly one organization, owner membership, first project, first contract and trial billing row.
-- [ ] Retry same request / double-submit; verify idempotency and no duplicate workspace records.
+- [x] Synthetic AAL2 user creates exactly one organization, owner membership, first project and first contract through `bootstrap_workspace_v3`; idempotent retry returns the existing workspace (disposable PostgreSQL CI). Trial billing trigger exists but is not asserted in this test.
+- [x] Retry same request; verify idempotency and no duplicate organization, project, contract or owner membership (disposable PostgreSQL CI).
 - [ ] Concurrent onboarding requests; verify no duplicate or orphaned records.
 - [ ] Invalid currency, oversized fields, missing fields, no session and AAL1 session are rejected.
 - [ ] User B creates a separate workspace and cannot discover A's records.
 - [ ] Verify organization/project/contract linkage and audit provenance.
 
-**Blockers:** no live authenticated browser acceptance; confirm exact `bootstrap_workspace_v3` function body and transaction/idempotency behavior before passing.
+**Blockers:** live Supabase Auth/email/MFA browser acceptance, actual cloud onboarding call, duplicate/concurrent request test against staging, and trial billing row assertion remain outstanding.
 
 ## 3. AI execution, provider controls and failure recovery
 
@@ -91,7 +91,7 @@ Baseline inspected: `dev/gap-agent-foundation`, commit `d306f0bd8e99f953385a993d
 
 ## 6. Tenant isolation, security, recovery and independent acceptance
 
-**Observed:** 33 public tables, RLS enabled on inspected application tables, private helper functions and scoped policies exist. Supabase security advisor returned no findings. The two initial `team_invitations` performance warnings were resolved in staging by removing a redundant invitee SELECT policy; the post-change performance advisor returned zero warnings. No Edge Functions are deployed. No security certification is claimed.
+**Observed:** 33 public tables, RLS enabled on inspected application tables, private helper functions and scoped policies exist. Supabase security advisor returned no findings. The two initial `team_invitations` performance warnings were resolved in staging by removing a redundant invitee SELECT policy; the post-change performance advisor returned zero warnings. Workspace bootstrap RPC grants were corrected and verified in staging: authenticated EXECUTE true, anon EXECUTE false. No Edge Functions are deployed. No security certification is claimed.
 
 **Acceptance tests**
 - [ ] Two synthetic organizations: test SELECT/INSERT/UPDATE/DELETE across every tenant-owned table with mismatched org/project/parent IDs.
@@ -127,7 +127,7 @@ Baseline inspected: `dev/gap-agent-foundation`, commit `d306f0bd8e99f953385a993d
 - Vercel staging deployment was previously reported READY and SSO-protected. `GAP_GRAPH_MODE=synthetic-staging`; `GAP_GRAPH_DATABASE_URL` was empty. The synthetic graph is not the customer system of record.
 - Supabase staging schema contains 33 public tables; customer/auth/workspace records were empty at last check, which is expected for pre-launch.
 - No Edge Functions are deployed.
-- Supabase security advisor: no current findings. The `team_invitations` performance warnings were resolved in staging; post-change performance advisor returned zero warnings.
+- Supabase security advisor: no current findings. The `team_invitations` performance warnings were resolved in staging; post-change performance advisor returned zero warnings. Workspace bootstrap permissions are now authenticated-only.
 - Browser test execution was not available because the connected browser context was absent.
 - No production configuration or production data changed.
 
