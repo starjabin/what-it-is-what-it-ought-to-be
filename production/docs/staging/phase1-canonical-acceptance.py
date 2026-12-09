@@ -43,6 +43,8 @@ try:
   p=sql(s);assert p.returncode==0,(path.name,p.stdout[-1000:],p.stderr[-3000:])
   print("PASS canonical migration",path.name,flush=True)
  ok((root/"phase1-rls-candidate.sql").read_text())
+ # Reapply the final, reviewed bootstrap grant after the test-only candidate overlay holds legacy RPCs.
+ ok((root.parent.parent/"supabase/migrations/016_grant_authenticated_workspace_bootstrap_v3.sql").read_text())
  print("PASS candidate policy installation",flush=True)
  ok((root/"sf01-independent-review.sql").read_text())
  # Disposable Supabase compatibility fixture: mimic managed service-role grants observed in staging.
