@@ -55,8 +55,8 @@ try:
  ok((root/"sf01-service-gap-guard.sql").read_text())
  # Workspace bootstrap must be callable by authenticated users only.
  bootstrap_sig="public.bootstrap_workspace_v3(text,text,text,text,text,text,text,text,text)"
- ok(f"select has_function_privilege('authenticated','{bootstrap_sig}','execute')","true")
- ok(f"select has_function_privilege('anon','{bootstrap_sig}','execute')","false")
+ ok(f"select has_function_privilege('authenticated','{bootstrap_sig}','execute')","t")
+ ok(f"select has_function_privilege('anon','{bootstrap_sig}','execute')","f")
  ok((root/"sf01-evidence-retention-guard.sql").read_text())
  evidence=ok((root/"sf01-evidence-retention-acceptance.sql").read_text())
  assert "PASS: 10 metadata assertions" in evidence and evidence.strip().splitlines()[-1].endswith("|0|0|0"),evidence
