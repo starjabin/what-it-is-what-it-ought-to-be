@@ -16,6 +16,7 @@ def denied(s):
  p=sql(s);assert p.returncode!=0,(p.stdout,p.stderr);assert "permission denied" in p.stderr or "row-level security" in p.stderr,(p.stdout,p.stderr)
 A="10000000-0000-4000-8000-000000000001";B="10000000-0000-4000-8000-000000000002";U="20000000-0000-4000-8000-000000000001";V="20000000-0000-4000-8000-000000000002";O="20000000-0000-4000-8000-000000000003";P="30000000-0000-4000-8000-000000000001";Q="30000000-0000-4000-8000-000000000002";R="30000000-0000-4000-8000-000000000003";C="40000000-0000-4000-8000-000000000001"
 def as_user(u,aal="aal2"):return f"""set role authenticated;set request.jwt.claims='{{"sub":"{u}","aal":"{aal}","role":"authenticated"}}';\n"""
+def as_bootstrap_user(u):return f"""set role authenticated;set request.jwt.claims='{{"sub":"{u}","aal":"aal2","role":"authenticated","email":"bootstrap@example.invalid"}}';\n"""
 try:
  p=docker("run","-d","--name",name,"--network","none","-e","POSTGRES_HOST_AUTH_METHOD=trust","-e","POSTGRES_DB=canonical",os.getenv("GC05_POSTGRES_IMAGE","postgres:17"));assert p.returncode==0,p.stderr
  for _ in range(60):
@@ -45,6 +46,7 @@ try:
  ok((root/"phase1-rls-candidate.sql").read_text())
  # Reapply the final, reviewed bootstrap grant after the test-only candidate overlay holds legacy RPCs.
  ok((root.parent.parent/"supabase/migrations/016_grant_authenticated_workspace_bootstrap_v3.sql").read_text())
+ ok((root.parent.parent/"supabase/migrations/017_secure_workspace_bootstrap_profile_update.sql").read_text())
  print("PASS candidate policy installation",flush=True)
  ok((root/"sf01-independent-review.sql").read_text())
  # Disposable Supabase compatibility fixture: mimic managed service-role grants observed in staging.
@@ -66,11 +68,12 @@ try:
  ok(f"insert into auth.users(id,email) values('{U}','a@example.invalid'),('{V}','b@example.invalid'),('{O}','owner@example.invalid'),('{W}','bootstrap@example.invalid');")
  # Execute the actual bootstrap as an AAL2 authenticated synthetic user; confirm idempotent retry.
  bootstrap_args="'Synthetic Owner','QA','Synthetic Onboarding Org','Saudi Arabia','SAR','Synthetic Project','SYN-001','Synthetic Contract','SYN-C-001'"
- ok(as_user(W)+f"select public.bootstrap_workspace_v3({bootstrap_args})->>'already_exists';","false")
+ ok(as_bootstrap_user(W)+f"select public.bootstrap_workspace_v3({bootstrap_args})->>'already_exists';","false")
  ok(as_user(W)+"select count(*) from public.organizations o join public.organization_members m on m.organization_id=o.id where m.user_id=auth.uid() and m.role='owner';",1)
+ ok(as_bootstrap_user(W)+"select count(*) from public.organization_members where user_id=auth.uid() and email='bootstrap@example.invalid';",1)
  ok(as_user(W)+"select count(*) from public.projects p join public.organization_members m on m.organization_id=p.organization_id where m.user_id=auth.uid();",1)
  ok(as_user(W)+"select count(*) from public.contracts c join public.organization_members m on m.organization_id=c.organization_id where m.user_id=auth.uid();",1)
- ok(as_user(W)+f"select public.bootstrap_workspace_v3({bootstrap_args})->>'already_exists';","true")
+ ok(as_bootstrap_user(W)+f"select public.bootstrap_workspace_v3({bootstrap_args})->>'already_exists';","true")
  ok(as_user(W)+"select count(*) from public.organizations o join public.organization_members m on m.organization_id=o.id where m.user_id=auth.uid() and m.role='owner';",1)
  ok(f"""set request.jwt.claims='{{"sub":"{O}","aal":"aal2","role":"authenticated"}}';
  insert into public.organizations(id,name,created_by) values('{A}','Synthetic A','{O}');
