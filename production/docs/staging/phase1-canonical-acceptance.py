@@ -70,8 +70,7 @@ try:
  ok(as_user(W)+"select count(*) from public.contracts c join public.organization_members m on m.organization_id=c.organization_id where m.user_id=auth.uid();",1)
  ok(as_user(W)+f"select public.bootstrap_workspace_v3({bootstrap_args})->>'already_exists';","true")
  ok(as_user(W)+"select count(*) from public.organizations o join public.organization_members m on m.organization_id=o.id where m.user_id=auth.uid() and m.role='owner';",1)
-  ok(f"""insert into auth.users(id,email) values('{U}','a@example.invalid'),('{V}','b@example.invalid'),('{O}','owner@example.invalid');
- set request.jwt.claims='{{"sub":"{O}","aal":"aal2","role":"authenticated"}}';
+ ok(f"""set request.jwt.claims='{{"sub":"{O}","aal":"aal2","role":"authenticated"}}';
  insert into public.organizations(id,name,created_by) values('{A}','Synthetic A','{O}');
  set request.jwt.claims='{{"sub":"{V}","aal":"aal2","role":"authenticated"}}';
  insert into public.organizations(id,name,created_by) values('{B}','Synthetic B','{V}');
