@@ -19,6 +19,9 @@ Scope: Supabase identity-staging only; no production changes.
    - Verification: Supabase performance advisor now returns zero warnings.
 7. Confirmed that no Supabase Edge Functions are deployed and the legacy AI dispatch remains intentionally held.
 
+8. Fixed the workspace bootstrap ACL defect: `bootstrap_workspace_v3` is now executable by `authenticated` but not `anon`; updated the guarded owner trigger to take email from verified JWT claims and removed the disallowed email-column update from the invoker RPC. Applied staging migrations 016 and 017.
+9. Extended the disposable PostgreSQL acceptance suite to exercise the actual bootstrap RPC under restrictive MFA/RLS candidate policies, asserting organization, owner membership, project, contract and idempotent retry. Latest full CI passed: 102 unit tests, GC-05 concurrent reservation fixture, canonical migration/two-tenant/onboarding fixture, npm audit/signatures, SBOM, typecheck, build and Chromium responsive/interaction acceptance.
+
 ## Not completed / still release-blocking
 
 - Real email delivery and MFA browser journey were not executed. Connected browser context was unavailable.
