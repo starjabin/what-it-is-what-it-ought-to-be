@@ -29,9 +29,9 @@ export async function controlledReview(input:Input,deps:{
    reason="provider";
    const result=await executeReview({evidence,obligations,objective:input.objective},async task=>{
     requireExecutionEnabled(deps.checkStop());deps.checkPolicy();assertSafePayload({evidence:task.evidence,obligations:task.obligations,prior:task.prior,objective:task.objective});
-    await emit("dispatch","none");
     return invokeReserved(r,deps.providerId,deps.modelId,task.signal,async()=>{
      requireExecutionEnabled(deps.checkStop());deps.checkPolicy();
+     await emit("dispatch","none");
      const output=await deps.provider(task);assertSafePayload(output);return output;
     });
    });
