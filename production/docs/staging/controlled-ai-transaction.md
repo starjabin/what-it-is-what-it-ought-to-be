@@ -6,14 +6,14 @@
 - The Edge Function is deployed to the isolated Supabase project `gap-controls-identity-staging` with JWT verification enabled. It verifies the caller's user session and AAL2 claim, then derives the actor ID server-side.
 - Privileged Postgres functions are `SECURITY INVOKER` and executable only by `service_role`. The Edge Function is the only application gateway holding that authority. The browser and ordinary authenticated role have no direct table or RPC access.
 - Transaction stages: reserve one job; debit exactly one allowance before each of four specialist calls; record provider/model; validate the structured gap-risk proposal and independent quality review; atomically persist the AI run, output, Under Review gap, evidence links/citations and audit record; fail the reservation if execution does not complete.
-- The gap proposal contains WHAT IT IS, WHAT IT OUGHT TO BE, WHY, GAP, IMPACT, ACTION, OWNER, DEADLINE, STATUS, SEVERITY, CONFIDENCE and missing information. The UI receives the cited evidence and obligation IDs.
+- The gap proposal contains WHAT IT IS, WHAT IT OUGHT TO BE, WHY, GAP, IMPACT, ACTION, OWNER, DEADLINE, STATUS, SEVERITY, CONFIDENCE and missing information. A separate quality specialist must return an explicit validation pass. All four specialist summaries, references, missing items, response IDs and the quality decision are persisted in the same transaction with the candidate. The UI receives the cited evidence and obligation IDs.
 - Only documents explicitly classified `public` or `synthetic` may enter this staging review. New documents default to `restricted`; revisions must retain the parent's classification.
 
 ## Staging resources
 
 - Supabase project: `jwsmsahtbbrugduuzxun` (`gap-controls-identity-staging`).
-- Applied migrations: `controlled_ai_transaction`, `controlled_ai_transaction_hardening`, `controlled_ai_gateway_boundary`, `controlled_ai_deny_policies`.
-- Edge Function: `controlled-ai-transaction`, ACTIVE, `verify_jwt=true`.
+- Applied migrations: `controlled_ai_transaction`, `controlled_ai_transaction_hardening`, `controlled_ai_gateway_boundary`, `controlled_ai_deny_policies`, `controlled_ai_review_trace`.
+- Edge Function: `controlled-ai-transaction`, ACTIVE, version 2, `verify_jwt=true`.
 - Vercel application project: `what-it-is-what-it-ought-to-be`, with branch-scoped Preview overrides only for `dev/gap-controlled-ai-transaction`. Those overrides point to the staging Supabase URL and publishable key. The existing production and other preview environment values are not changed.
 - The branch masks inherited `OPENAI_API_KEY` and `RESEND_API_KEY`; email and model execution are not permitted from this staging branch.
 
