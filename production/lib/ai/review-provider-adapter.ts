@@ -46,6 +46,6 @@ export function createReviewProviderRunner(model:string,client:ReviewProviderCli
   },{signal:task.signal});
   if(response.status!=="completed"||!response.output_text)throw Error("Incomplete provider response");
   const parsed=JSON.parse(response.output_text) as Record<string,unknown>;
-  return {...parsed,responseId:response.id??null};
+  return {...parsed,...(response.id?{responseId:response.id}:{})};
  };
 }
