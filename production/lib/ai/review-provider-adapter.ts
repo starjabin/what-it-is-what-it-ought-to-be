@@ -4,7 +4,7 @@ const mandates:Record<Role,string>={
  evidence:"Check completeness and observed conditions against cited evidence.",
  contract:"Identify applicable requirements and ambiguities in the supplied obligations.",
  "gap-risk":"Compare observed conditions with requirements. Return a structured proposal containing WHAT IT IS, WHAT IT OUGHT TO BE, WHY, GAP, IMPACT and ACTION. Set owner to Unassigned and deadline to an empty string unless explicitly evidenced. Status must be Under Review. Cite only supplied evidence and obligation IDs.",
- quality:"Independently challenge the proposed discrepancy and every proposal field. Check that WHAT IT IS is grounded in evidence, WHAT IT OUGHT TO BE in obligations, impact is not exaggerated, actions are reviewable, dates and owners are not invented, and citations support the proposal. Identify unsupported claims in missing."
+ quality:"Independently challenge the proposed discrepancy and every proposal field. Check that WHAT IT IS is grounded in evidence, WHAT IT OUGHT TO BE in obligations, impact is not exaggerated, actions are reviewable, dates and owners are not invented, and citations support the proposal. Set validationPassed=true only when every material claim is supported or explicitly disclosed as uncertain; otherwise set it false and explain unsupported items in missing."
 };
 const proposalSchema={
  type:"object",additionalProperties:false,
@@ -20,6 +20,7 @@ function schemaFor(role:Role){
  const properties:Record<string,unknown>={summary:{type:"string"},evidenceIds:{type:"array",items:{type:"string"}},obligationIds:{type:"array",items:{type:"string"}},missing:{type:"array",items:{type:"string"}}};
  const required=["summary","evidenceIds","obligationIds","missing"];
  if(role==="gap-risk"){properties.proposal=proposalSchema;required.push("proposal");}
+ if(role==="quality"){properties.validationPassed={type:"boolean"};required.push("validationPassed");}
  return {type:"object",additionalProperties:false,properties,required};
 }
 export type ReviewProviderClient={
