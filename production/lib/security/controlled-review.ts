@@ -7,7 +7,7 @@ type Result=Awaited<ReturnType<typeof executeReview>>;
 type Input={scope:Scope;verifiedActorId:string;contract:{id:string;orgId:string;projectId:string};evidence:ScopedRecord[];obligations:ScopedRecord[];requestId:string;objective:string};
 /** Server-side controlled transaction. The authenticated Supabase RPCs enforce AAL2, membership, budget, provider/model allowlists and atomic persistence. */
 export async function controlledReview(input:Input,deps:{
- rpc:Rpc;audit:AuditSink;provider:Runner;providerId:string;checkPolicy:()=>void;checkStop:()=>{environment:string;enabled:boolean;emergencyStop:boolean};
+ rpc:Rpc;audit:AuditSink;provider:Runner;providerId:string;modelId:string;checkPolicy:()=>void;checkStop:()=>{environment:string;enabled:boolean;emergencyStop:boolean};
  commit:(jobId:string,result:Result)=>Promise<void>;
 }):Promise<Result>{
  const ids={requestId:input.requestId,orgId:input.scope.orgId,actorId:input.verifiedActorId};
@@ -30,7 +30,7 @@ export async function controlledReview(input:Input,deps:{
    const result=await executeReview({evidence,obligations,objective:input.objective},async task=>{
     requireExecutionEnabled(deps.checkStop());deps.checkPolicy();assertSafePayload({evidence:task.evidence,obligations:task.obligations,prior:task.prior,objective:task.objective});
     await emit("dispatch","none");
-    return invokeReserved(r,deps.providerId,task.signal,async()=>{
+    return invokeReserved(r,deps.providerId,deps.modelId,task.signal,async()=>{
      requireExecutionEnabled(deps.checkStop());deps.checkPolicy();
      const output=await deps.provider(task);assertSafePayload(output);return output;
     });
