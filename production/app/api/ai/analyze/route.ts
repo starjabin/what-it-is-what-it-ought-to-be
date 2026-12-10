@@ -88,6 +88,7 @@ export async function POST(request:Request){
     gapId=data;
    }
   });
+  if(!result.proposal)throw new Error("Structured proposal missing.");
   if(!gapId)return NextResponse.json({error:"Review completed without a confirmed persistence reference.",code:"PERSISTENCE_UNCONFIRMED"},{status:503});
   return NextResponse.json({proposal:{...result.proposal,evidence_ids:result.reviews.gap.evidenceIds,obligation_ids:result.reviews.gap.obligationIds},gap_id:gapId,model,response_id:result.responseId||undefined,citation_count:result.reviews.gap.evidenceIds.length,status:"Under Review"});
  }catch(error){
