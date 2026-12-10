@@ -183,7 +183,7 @@ begin
   insert into public.gaps(organization_id,project_id,contract_id,what_is,what_ought_to_be,why,gap,impact,action,owner_label,deadline,status,severity,confidence,source_kind,ai_run_id,created_by)
     values(j.organization_id,c.project_id,c.id,p_proposal->>'what_is',p_proposal->>'what_ought_to_be',p_proposal->>'why',p_proposal->>'gap',p_proposal->>'impact',p_proposal->>'action',
       nullif(p_proposal->>'owner','Unassigned'),case when p_proposal->>'deadline'='' then null else (p_proposal->>'deadline')::date end,
-      'Under Review','gap_severity'::regtype::text::public.gap_severity,(p_proposal->>'confidence'),'ai',v_run,j.actor_id) returning id into v_gap;
+      'Under Review',(p_proposal->>'severity')::public.gap_severity,(p_proposal->>'confidence'),'ai',v_run,j.actor_id) returning id into v_gap;
   insert into public.gap_evidence(gap_id,document_id,locator,evidence_kind,evidence_id,note)
     select v_gap,e.document_id,e.source_locator,case when e.evidence_kind='contradictory' then 'contradictory' else 'supporting' end,e.id,'AI-selected reviewed evidence; independent human verification required'
     from public.evidence e where e.id=any(p_evidence)
