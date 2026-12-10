@@ -26,8 +26,9 @@ function parseArgs(action:string,raw:unknown,actorId:string):{name:string;args:R
    return {name:action,args:{p_job:id("p_job"),p_actor:actorId}};
   case "finish_controlled_ai":{
    const proposal=a.p_proposal;
-   if(!proposal||typeof proposal!=="object"||Array.isArray(proposal)||JSON.stringify(proposal).length>48000)throw new Error("Invalid gap proposal");
-   return {name:action,args:{p_job:id("p_job"),p_actor:actorId,p_provider:text("p_provider",100),p_model:text("p_model",100),p_response_id:text("p_response_id",200),p_proposal:proposal,p_evidence:ids("p_evidence"),p_obligations:ids("p_obligations")}};
+   const trace=a.p_review_trace;
+   if(!proposal||typeof proposal!=="object"||Array.isArray(proposal)||JSON.stringify(proposal).length>48000||!trace||typeof trace!=="object"||Array.isArray(trace)||JSON.stringify(trace).length>24000)throw new Error("Invalid gap proposal or review trace");
+   return {name:action,args:{p_job:id("p_job"),p_actor:actorId,p_provider:text("p_provider",100),p_model:text("p_model",100),p_response_id:text("p_response_id",200),p_proposal:proposal,p_review_trace:trace,p_evidence:ids("p_evidence"),p_obligations:ids("p_obligations")}};
   }
   case "append_controlled_ai_event":
    if(!allowedEvents.includes(String(a.p_event))||!allowedReasons.includes(String(a.p_reason)))throw new Error("Invalid security event");
