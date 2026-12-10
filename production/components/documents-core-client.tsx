@@ -61,11 +61,12 @@ export function DocumentsCoreClient({orgId,userId,documents:initial,versions:ini
    const data=await res.json();
    if(!res.ok)throw new Error(data.error||"Processing failed.");
    setMessage("Extraction complete: "+data.counts.clauses+" clauses, "+data.counts.definitions+" definitions and "+data.counts.obligations+" obligations. Review them before Gap analysis.");
-   const s=createClient();if(s){const {data:v}=await s.from("document_versions").select("*").eq("document_id",doc.id).order("version_no",{ascending:false});if(v)setVersions(v as Version[])}
+   const s=createClient();if(s){const db=s as any;const {data:v}=await s.from("document_versions").select("*").eq("document_id",doc.id).order("version_no",{ascending:false});if(v)setVersions(v as Version[])}
   }catch(error){
     setMessage(error instanceof Error?error.message:"AI service temporarily unavailable. Please retry.");
     const s=createClient();
     if(s){
+      const db=s as any;
       const {data:v}=await s.from("document_versions").select("*").eq("document_id",doc.id).order("version_no",{ascending:false});
       if(v)setVersions(v as Version[]);
       const {data:d}=await db.from("documents").select("id,project_id,contract_id,file_name,document_type,data_classification,storage_path,content_hash,version_no,current_version_id,processing_status,created_at").eq("id",doc.id).single();
