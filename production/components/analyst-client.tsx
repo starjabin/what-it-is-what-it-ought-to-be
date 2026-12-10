@@ -18,7 +18,7 @@ type Proposal={
   what_is:string;what_ought_to_be:string;why:string;evidence_ids:string[];gap:string;impact:string;action:string;
   owner:string;deadline:string;status:string;severity:string;confidence:string;missing_information:string[];
 };
-type Result={proposal:Proposal;gap_id:string;model:string;response_id:string;citation_count?:number};
+type Result={proposal:Proposal;gap_id:string;model:string;response_id?:string;citation_count?:number};
 
 const objectives=[
   ["Material gap scan","Identify material contractual gaps that require review or accountable action."],
@@ -221,7 +221,7 @@ export function AnalystClient({scopes}:{scopes:Scope[]}){
           {result.proposal.missing_information.map((x,i)=><span key={i}>• {x}</span>)}
         </div>}
 
-        <div className="candidateProvenance"><span>Model: {result.model}</span><span>Response: {result.response_id}</span><span>Status: Under Review</span></div>
+        <div className="candidateProvenance"><span>Model: {result.model}</span>{result.response_id&&<span>Response: {result.response_id}</span>}<span>Status: Under Review</span></div>
         <Link className="btn primary" href={"/gaps/"+result.gap_id}>Open human review record</Link>
       </div>}
     </section>
