@@ -14,7 +14,7 @@ test("four bounded calls; initial specialists independent and quality sees struc
 });
 test("reject unscoped references before synthesis",async()=>{
   const seen=[];
-  await assert.rejects(executeReview(input,async t=>{seen.push(t.role);return {...valid,evidenceIds:["other-tenant"],...(t.role==="gap-risk"?{proposal}:{})};}));
+  await assert.rejects(executeReview(input,async t=>{seen.push(t.role);return {...valid,evidenceIds:["other-tenant"],...(t.role==="gap-risk"?{proposal}:{}),...(t.role==="quality"?{validationPassed:true}:{})};}));
   assert.deepEqual(seen,["evidence","contract"]);
 });
 test("failed specialist prevents downstream execution",async()=>{
@@ -27,14 +27,18 @@ test("timeout aborts the runner and blocks downstream review",async()=>{
   await assert.rejects(executeReview(input,t=>new Promise(()=>t.signal.addEventListener("abort",()=>aborted++)),10));
   assert.equal(aborted,2);
 });
-test("quality rejection blocks persistence even when source references exist",async()=>{\n  const r=await executeReview(input,async t=>({...valid,...(t.role==="gap-risk"?{proposal}:{}),...(t.role==="quality"?{validationPassed:false,missing:["Impact is not evidenced."]}:{})}));\n  assert.equal(r.grounded,false);assert.equal(r.status,"Under Review");\n});\ntest("missing citations stay under review, not grounded",async()=>{
+test("quality rejection blocks persistence even when source references exist",async()=>{
+  const r=await executeReview(input,async t=>({...valid,...(t.role==="gap-risk"?{proposal}:{}),...(t.role==="quality"?{validationPassed:false,missing:["Impact is not evidenced."]}:{})}));
+  assert.equal(r.grounded,false);assert.equal(r.status,"Under Review");
+});
+test("missing citations stay under review, not grounded",async()=>{
   const r=await executeReview(input,async t=>({...valid,evidenceIds:[],obligationIds:[],...(t.role==="gap-risk"?{proposal}:{}),...(t.role==="quality"?{validationPassed:true}:{})}));
   assert.equal(r.grounded,false);assert.equal(r.status,"Under Review");
 });
 test("missing structured proposal fails closed",async()=>{
  await assert.rejects(executeReview(input,async t=>valid));
 });
-test("unscoped source refs in proposal review fail before quality stage",async()=>{
+test("malformed structured proposal fails before quality stage",async()=>{
  let calls=0;
  await assert.rejects(executeReview(input,async t=>{calls++;return {...valid,...(t.role==="gap-risk"?{proposal:{...proposal,what_is:""}}:{})};}));
  assert.equal(calls,3);
