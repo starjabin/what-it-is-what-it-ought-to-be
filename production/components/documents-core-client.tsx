@@ -27,6 +27,7 @@ export function DocumentsCoreClient({orgId,userId,documents:initial,versions:ini
    if(file.size>104857600)throw new Error("Maximum file size is 100 MB.");
    if(file.type&&!allowed.includes(file.type))throw new Error("Unsupported file type.");
    if(type==="Contract"&&!contractId)throw new Error("Contract documents must be linked to a contract.");
+    if(!["public","synthetic","confidential","restricted"].includes(classification))throw new Error("Select a valid data classification.");
    const s=createClient();if(!s)throw new Error("Storage service is unavailable.");
    const digest=hex(await crypto.subtle.digest("SHA-256",await file.arrayBuffer()));
    const {data:dup}=await s.from("document_versions").select("id,document_id,file_name").eq("organization_id",orgId).eq("content_hash",digest).limit(1).maybeSingle();
