@@ -9,7 +9,7 @@ export async function reserveExecution(rpc: Rpc, input: { contractId: string; ve
   const jobId = result.data;
   return {jobId, async consume(provider,model) {
     if (typeof provider !== 'string' || !provider.trim() || provider.length>100) throw new Error('Invalid provider');
-    const r=await rpc('consume_controlled_ai',{p_job:jobId,p_provider:provider});
+    const r=await rpc('consume_controlled_ai',{p_job:jobId,p_provider:provider,p_model:model});
     if (r.error) throw new Error('Execution attempt denied');
   }, async fail() {
     const r=await rpc('fail_controlled_ai',{p_job:jobId});
