@@ -95,7 +95,7 @@ export async function POST(request:Request){
     if(!review.proposal)throw new Error("Structured proposal missing.");
     const {data,error}=await db.rpc("finish_controlled_ai",{
      p_job:jobId,p_provider:"openai",p_model:model,p_response_id:review.responseId,
-     p_proposal:review.proposal,p_evidence:review.reviews.gap.evidenceIds,p_obligations:review.reviews.gap.obligationIds
+     p_proposal:review.proposal,p_review_trace:{evidence:{summary:review.reviews.evidence.summary,evidenceIds:review.reviews.evidence.evidenceIds,obligationIds:review.reviews.evidence.obligationIds,missing:review.reviews.evidence.missing,responseId:review.reviews.evidence.responseId??null},contract:{summary:review.reviews.contract.summary,evidenceIds:review.reviews.contract.evidenceIds,obligationIds:review.reviews.contract.obligationIds,missing:review.reviews.contract.missing,responseId:review.reviews.contract.responseId??null},gap:{summary:review.reviews.gap.summary,evidenceIds:review.reviews.gap.evidenceIds,obligationIds:review.reviews.gap.obligationIds,missing:review.reviews.gap.missing,responseId:review.reviews.gap.responseId??null},quality:{summary:review.reviews.quality.summary,evidenceIds:review.reviews.quality.evidenceIds,obligationIds:review.reviews.quality.obligationIds,missing:review.reviews.quality.missing,validationPassed:review.reviews.quality.validationPassed===true,responseId:review.reviews.quality.responseId??null}},p_evidence:review.reviews.gap.evidenceIds,p_obligations:review.reviews.gap.obligationIds
     });
     if(error||typeof data!=="string"||!uuid.test(data))throw new Error("Atomic controlled transaction did not confirm.");
     gapId=data;
