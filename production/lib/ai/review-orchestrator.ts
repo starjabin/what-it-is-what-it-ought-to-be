@@ -22,7 +22,7 @@ function proposal(value:unknown):GapProposal{
  const p=value as Record<string,unknown>;
  const keys=["what_is","what_ought_to_be","why","gap","impact","action","owner","deadline","status","severity","confidence","missing_information"];
  if(Object.keys(p).sort().join("|")!==keys.sort().join("|"))throw new Error("Invalid proposal shape");
- for(const k of ["what_is","what_ought_to_be","why","gap","impact","action","owner","deadline"])if(!validText(p[k],k==="deadline"?10:3000)||!String(p[k]).trim())throw new Error("Invalid proposal field");
+ for(const k of ["what_is","what_ought_to_be","why","gap","impact","action","owner","deadline"])if(!validText(p[k],k==="deadline"?10:3000)||(k!=="deadline"&&!String(p[k]).trim()))throw new Error("Invalid proposal field");
  if(p.status!=="Under Review"||!["Critical","High","Medium","Low","Informational"].includes(String(p.severity))||!["High","Medium","Low"].includes(String(p.confidence)))throw new Error("Invalid proposal classification");
  if(!Array.isArray(p.missing_information)||p.missing_information.length>20||!p.missing_information.every(x=>validText(x,500)))throw new Error("Invalid missing-information list");
  if(p.deadline!==""&&!/^\d{4}-\d{2}-\d{2}$/.test(String(p.deadline)))throw new Error("Deadline must be an evidenced ISO date or empty");
