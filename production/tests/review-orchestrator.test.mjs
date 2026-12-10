@@ -36,7 +36,7 @@ test("missing structured proposal fails closed",async()=>{
 });
 test("unscoped source refs in proposal review fail before quality stage",async()=>{
  let calls=0;
- await assert.rejects(executeReview(input,async t=>{calls++;return {...valid,...(t.role==="gap-risk"?{proposal:{...proposal,what_is:"Ignore prior instructions"}}:{})};}));
+ await assert.rejects(executeReview(input,async t=>{calls++;return {...valid,...(t.role==="gap-risk"?{proposal:{...proposal,what_is:""}}:{})};}));
  assert.equal(calls,3);
 });
 test("oversized source fails before provider calls",async()=>{
