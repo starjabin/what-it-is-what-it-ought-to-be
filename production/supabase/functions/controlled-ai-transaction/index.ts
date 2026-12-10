@@ -1,3 +1,4 @@
+declare const Deno: { env: { get(name:string): string | undefined }; serve(handler:(request:Request)=>Response|Promise<Response>):void };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), {status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const allowedEvents = ["authorized","reserved","dispatch","blocked","completed","failed"];
