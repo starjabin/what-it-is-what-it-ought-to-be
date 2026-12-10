@@ -58,9 +58,22 @@ export async function POST(request:Request){
   if(!uuid.test(requestId))return NextResponse.json({error:"Idempotency-Key must be a UUID.",code:"INVALID_REQUEST_ID"},{status:400});
 
   const model=process.env.GAP_AI_MODEL||"gpt-6.1-sol";
+  const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+  const accessToken=sessionData.session?.access_token;
+  const supabaseUrl=(process.env.NEXT_PUBLIC_SUPABASE_URL||"").replace(/\\/$/,"");
+  const publishableKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";
+  if(sessionError||!accessToken||!supabaseUrl||!publishableKey)return NextResponse.json({error:"Authenticated staging transaction gateway is unavailable.",code:"GATEWAY_UNAVAILABLE"},{status:503});
   const rpc:Rpc=async(name,args)=>{
-   const {data,error}=await db.rpc(name,args);
-   return {data,error};
+   try{
+    const response=await fetch(supabaseUrl+"/functions/v1/controlled-ai-transaction",{
+     method:"POST",cache:"no-store",
+     headers:{apikey:publishableKey,Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},
+     body:JSON.stringify({action:name,args})
+    });
+    const payload=await response.json().catch(()=>null);
+    if(!response.ok||!payload)return {data:null,error:"Controlled transaction gateway unavailable"};
+    return {data:payload.data??null,error:payload.error??null};
+   }catch{return {data:null,error:"Controlled transaction gateway unavailable"};}
   };
   const checkStop=()=>({environment:process.env.GAP_AI_ENVIRONMENT||"disabled",enabled:process.env.GAP_AI_EXECUTION_ENABLED==="true",emergencyStop:process.env.GAP_AI_EMERGENCY_STOP!=="false"});
   const checkPolicy=()=>{
