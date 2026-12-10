@@ -60,7 +60,8 @@ export async function POST(request:Request){
   const model=process.env.GAP_AI_MODEL||"gpt-6.1-sol";
   const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
   const accessToken=sessionData.session?.access_token;
-  const supabaseUrl=(process.env.NEXT_PUBLIC_SUPABASE_URL||"").replace(/\\/$/,"");
+  const rawSupabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL||"";
+  const supabaseUrl=rawSupabaseUrl.endsWith("/")?rawSupabaseUrl.slice(0,-1):rawSupabaseUrl;
   const publishableKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";
   if(sessionError||!accessToken||!supabaseUrl||!publishableKey)return NextResponse.json({error:"Authenticated staging transaction gateway is unavailable.",code:"GATEWAY_UNAVAILABLE"},{status:503});
   const rpc:Rpc=async(name,args)=>{
