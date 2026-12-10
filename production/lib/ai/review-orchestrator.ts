@@ -6,7 +6,7 @@ export type GapProposal = {
   owner:string; deadline:string; status:"Under Review"; severity:"Critical"|"High"|"Medium"|"Low"|"Informational";
   confidence:"High"|"Medium"|"Low"; missing_information:string[];
 };
-export type Review = { summary: string; evidenceIds: string[]; obligationIds: string[]; missing: string[]; proposal?:GapProposal; responseId?:string|null };
+export type Review = { summary: string; evidenceIds: string[]; obligationIds: string[]; missing: string[]; proposal?:GapProposal; validationPassed?:boolean; responseId?:string|null };
 export type Task = { role: Role; objective:string; evidence: readonly RecordRef[]; obligations: readonly RecordRef[]; prior: readonly Review[]; maxOutputTokens: number; signal: AbortSignal };
 export type Runner = (task: Task) => Promise<unknown>;
 const MAX_BYTES = 48000;
@@ -31,12 +31,13 @@ function proposal(value:unknown):GapProposal{
 function validate(value: unknown, e: Set<string>, o: Set<string>, role:Role): Review {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid specialist result");
   const v = value as Record<string, unknown>;
-  const expected=["summary","evidenceIds","obligationIds","missing",...(role==="gap-risk"?["proposal"]:[])];
+  const expected=["summary","evidenceIds","obligationIds","missing",...(role==="gap-risk"?["proposal"]:[]),...(role==="quality"?["validationPassed"]:[])];
   if(Object.keys(v).filter(k=>k!=="responseId").sort().join("|")!==expected.sort().join("|"))throw new Error("Invalid specialist result shape");
   if (!validText(v.summary) || !v.summary.trim() || !Array.isArray(v.missing) || v.missing.length > 20 || !v.missing.every(x=>validText(x,500))) throw new Error("Invalid specialist result");
   if(v.responseId!==undefined&&v.responseId!==null&&!validText(v.responseId,200))throw new Error("Invalid provider response reference");
   const result:Review={ summary: v.summary, evidenceIds: refs(v.evidenceIds, e), obligationIds: refs(v.obligationIds, o), missing: v.missing };
   if(role==="gap-risk")result.proposal=proposal(v.proposal);
+  if(role==="quality"){if(typeof v.validationPassed!=="boolean")throw new Error("Quality validation decision required");result.validationPassed=v.validationPassed;}
   if(v.responseId)result.responseId=v.responseId as string;
   return result;
 }
@@ -66,6 +67,6 @@ export async function executeReview(input: { evidence: readonly RecordRef[]; obl
   const first = [initial[0].value, initial[1].value];
   const gap = await step("gap-risk", first);
   const quality = await step("quality", [...first,gap]);
-  const grounded = Boolean(gap.proposal) && gap.evidenceIds.length > 0 && gap.obligationIds.length > 0 && quality.evidenceIds.length > 0 && quality.obligationIds.length > 0;
+  const grounded = Boolean(gap.proposal) && quality.validationPassed === true && gap.evidenceIds.length > 0 && gap.obligationIds.length > 0 && quality.evidenceIds.length > 0 && quality.obligationIds.length > 0;
   return { status: "Under Review" as const, calls, grounded, proposal:gap.proposal??null, responseId:gap.responseId??null, reviews: { evidence:first[0], contract:first[1], gap, quality } };
 }
