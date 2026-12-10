@@ -4,7 +4,7 @@ import { executeReview } from "../lib/ai/review-orchestrator.ts";
 const input = {evidence:[{id:"e1",text:"650 mm"}],obligations:[{id:"o1",text:"800 mm required"}]};
 const proposal={what_is:"Measured clearance is 650 mm.",what_ought_to_be:"The reviewed obligation requires 800 mm.",why:"The source records differ.",gap:"A 150 mm clearance shortfall is indicated.",impact:"Potential nonconformance; operational impact requires engineering review.",action:"Verify the measurement and resolve the discrepancy under the project quality process.",owner:"Unassigned",deadline:"",status:"Under Review",severity:"High",confidence:"Medium",missing_information:["Confirm measurement method and location."]};
 const valid = {summary:"Candidate discrepancy",evidenceIds:["e1"],obligationIds:["o1"],missing:[]};
-const runner=async task=>({...valid,...(task.role==="gap-risk"?{proposal}:{}),...(task.role==="gap-risk"?{responseId:"resp-test"}:{})});
+const runner=async task=>({...valid,...(task.role==="gap-risk"?{proposal,responseId:"resp-test"}:{}),...(task.role==="quality"?{validationPassed:true}:{})});
 test("four bounded calls; initial specialists independent and quality sees structured candidate", async()=>{
   const seen=[];
   const result=await executeReview(input,async task=>{seen.push([task.role,task.prior.length,task.maxOutputTokens]);return runner(task);});
@@ -27,8 +27,8 @@ test("timeout aborts the runner and blocks downstream review",async()=>{
   await assert.rejects(executeReview(input,t=>new Promise(()=>t.signal.addEventListener("abort",()=>aborted++)),10));
   assert.equal(aborted,2);
 });
-test("missing citations stay under review, not grounded",async()=>{
-  const r=await executeReview(input,async t=>({...valid,evidenceIds:[],obligationIds:[],...(t.role==="gap-risk"?{proposal}:{})}));
+test("quality rejection blocks persistence even when source references exist",async()=>{\n  const r=await executeReview(input,async t=>({...valid,...(t.role==="gap-risk"?{proposal}:{}),...(t.role==="quality"?{validationPassed:false,missing:["Impact is not evidenced."]}:{})}));\n  assert.equal(r.grounded,false);assert.equal(r.status,"Under Review");\n});\ntest("missing citations stay under review, not grounded",async()=>{
+  const r=await executeReview(input,async t=>({...valid,evidenceIds:[],obligationIds:[],...(t.role==="gap-risk"?{proposal}:{}),...(t.role==="quality"?{validationPassed:true}:{})}));
   assert.equal(r.grounded,false);assert.equal(r.status,"Under Review");
 });
 test("missing structured proposal fails closed",async()=>{
