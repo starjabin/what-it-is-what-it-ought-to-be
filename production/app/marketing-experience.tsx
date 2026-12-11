@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 
 const photos = {
-  hero: "https://images.unsplash.com/photo-1473341304170-9717517?auto=format&fit=crop&w=1800&q=85",
-  grid: "https://images.unsplash.com/photo-1473341304170-9717517?auto=format&fit=crop&w=900&q=80",
-  engineer: "https://images.unsplash.com/photo-1581092921461-eab62e97a780?auto=format&fit=crop&w=900&q=80",
+  hero: "https://images.unsplash.com/photo-1572211281255-bb9fd6f3ca0e?auto=format&fit=crop&w=2200&q=85",
+  grid: "https://images.unsplash.com/photo-1572211281255-bb9fd6f3ca0e?auto=format&fit=crop&w=900&q=80",
+  engineer: "https://images.unsplash.com/photo-1742112125554-fdb788faedaa?auto=format&fit=crop&w=900&q=80",
   site: "https://images.unsplash.com/photo-1504917595217-d4dc5ebe6122?auto=format&fit=crop&w=900&q=80",
-  wind: "https://images.unsplash.com/photo-1466611653911-95081537e5b7?auto=format&fit=crop&w=900&q=80",
+  wind: "https://images.unsplash.com/photo-1698926015024-1f6d41d64a19?auto=format&fit=crop&w=900&q=80",
 };
 
 const modules = [
