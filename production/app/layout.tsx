@@ -1,5 +1,6 @@
 import type {Metadata} from "next";
 import "./globals.css";
+import "./marketing-experience.css";
 import "./design-system.css";
 import {LocaleProvider} from "../components/locale-provider";
 export const metadata:Metadata={

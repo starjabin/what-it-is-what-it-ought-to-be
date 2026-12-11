@@ -1,35 +1,23 @@
-import {legacyDispatchAllowed} from "@/lib/security/security-events";
-import OpenAI from "openai";
-import {requireConfiguredModel} from "@/lib/security/trusted-registry";
 import {NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
+import {verifiedMfaSubject} from "@/lib/security/session-scope";
+import {requireConfiguredModel} from "@/lib/security/trusted-registry";
 
 export const runtime="nodejs";
-export const maxDuration=30;
+export const maxDuration=10;
 
+/** Configuration readiness only; never makes an unmetered provider call. */
 export async function GET(){
-  if(!legacyDispatchAllowed())return NextResponse.json({error:"AI execution is held pending controlled staging integration.",code:"AI_SECURITY_HOLD"},{status:503});
-  const supabase=await createClient();
-  if(!supabase)return NextResponse.json({ok:false,status:"unconfigured"},{status:503});
-  const {data:claims}=await supabase.auth.getClaims();
-  if(!claims?.claims)return NextResponse.json({error:"Sign in is required."},{status:401});
-  if(!process.env.OPENAI_API_KEY)return NextResponse.json({ok:false,status:"unconfigured"},{status:503});
-
-  const model=process.env.CUSTOMER_ASSISTANT_MODEL||"gpt-6-luna";
-  try {requireConfiguredModel(model,"health-check");} catch {return NextResponse.json({ok:false,status:"model_not_approved"},{status:503});}
-  const client=new OpenAI({apiKey:process.env.OPENAI_API_KEY});
-  try{
-    await client.responses.create({
-      model,
-      store:false,
-      max_output_tokens:8,
-      input:"Return OK."
-    });
-    return NextResponse.json({ok:true,status:"healthy",model});
-  }catch(error){
-    const e=error as {status?:number;code?:string;error?:{code?:string}};
-    const code=e?.code||e?.error?.code||"";
-    const reason=e?.status===429||code==="insufficient_quota"?"quota":"provider";
-    return NextResponse.json({ok:false,status:"unavailable",reason},{status:503});
-  }
+ const supabase=await createClient();
+ if(!supabase)return NextResponse.json({ok:false,status:"unconfigured",code:"AUTH_UNAVAILABLE"},{status:503});
+ const {data:claims,error}=await supabase.auth.getClaims();
+ if(error||!claims?.claims)return NextResponse.json({ok:false,status:"unauthenticated"},{status:401});
+ if(!verifiedMfaSubject(claims.claims))return NextResponse.json({ok:false,status:"mfa_required",code:"AAL2_REQUIRED"},{status:403});
+ if(process.env.GAP_AI_ENVIRONMENT!=="staging"||process.env.GAP_AI_EXECUTION_ENABLED!=="true"||process.env.GAP_AI_EMERGENCY_STOP!=="false")
+  return NextResponse.json({ok:false,status:"security_hold",code:"AI_SECURITY_HOLD"},{status:503});
+ if(!process.env.OPENAI_API_KEY)return NextResponse.json({ok:false,status:"provider_unconfigured",code:"AI_NOT_CONFIGURED"},{status:503});
+ const model=process.env.GAP_AI_MODEL||"gpt-6.1-sol";
+ try{requireConfiguredModel(model,"contract-review");}
+ catch{return NextResponse.json({ok:false,status:"model_not_approved",code:"AI_MODEL_NOT_APPROVED"},{status:503});}
+ return NextResponse.json({ok:true,status:"configured",model});
 }

@@ -5,7 +5,7 @@ import {getWorkspaceContext} from "@/lib/workspace";
 export default async function DocumentsPage(){
   const w=await getWorkspaceContext();
   const [{data:docs},{data:projects},{data:contracts},{data:versions},{data:assignments},{data:members}]=await Promise.all([
-    w.supabase.from("documents").select("id,project_id,contract_id,file_name,document_type,storage_path,content_hash,version_no,current_version_id,processing_status,created_at").eq("organization_id",w.orgId).order("created_at",{ascending:false}),
+    (w.supabase as any).from("documents").select("id,project_id,contract_id,file_name,document_type,data_classification,storage_path,content_hash,version_no,current_version_id,processing_status,created_at").eq("organization_id",w.orgId).order("created_at",{ascending:false}),
     w.supabase.from("projects").select("id,code,name").eq("organization_id",w.orgId).order("created_at"),
     w.supabase.from("contracts").select("id,project_id,contract_number,title").eq("organization_id",w.orgId).order("created_at"),
     w.supabase.from("document_versions").select("id,document_id,version_no,file_name,storage_path,content_hash,mime_type,byte_size,processing_status,processing_error,is_current,created_at,extracted_at").eq("organization_id",w.orgId).order("version_no",{ascending:false}),

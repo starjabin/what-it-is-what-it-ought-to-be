@@ -1,4 +1,5 @@
--- STAGING SQL CANDIDATE ONLY. Not in migrations; do not apply to production.
+-- LEGACY GC-05 disposable acceptance fixture only; used by gc05-postgres-acceptance.py.
+-- Current staging transaction schema is migrations 016-020. Do not deploy this fixture.
 -- Requires migrations 001–015. Service-role-only RPC; authenticated server
 -- must derive actor from verified claims. No privileged key in browser.
 begin;
