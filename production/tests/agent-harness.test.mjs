@@ -16,10 +16,10 @@ const stages = HARNESS_STAGES.map(stage => ({ stage, state: "passed", reference:
 const input = () => ({
   runId: "run-fixture-001",
   tenantScope: "tenant-a",
-  plannedAgents,
-  observations,
-  evidence,
-  stages,
+  plannedAgents: [...plannedAgents],
+  observations: observations.map(item => ({ ...item, facts: [...item.facts], inferences: [...item.inferences], recommendations: [...item.recommendations], evidenceIds: [...item.evidenceIds] })),
+  evidence: evidence.map(item => ({ ...item })),
+  stages: stages.map(item => ({ ...item })),
   repairAttempts: 0,
 });
 
