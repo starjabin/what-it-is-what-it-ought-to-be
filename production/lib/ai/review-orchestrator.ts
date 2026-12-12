@@ -55,13 +55,13 @@ export async function executeReview(input: { evidence: readonly RecordRef[]; obl
  * not-tested until their real staging implementations are connected.
  */
 export async function executeHarnessedReview(
-  input: { evidence: readonly (RecordRef & { reference: string; tenantScope: string; verified: boolean })[]; obligations: readonly RecordRef[]; runId: string; tenantScope: string },
+  input: { evidence: readonly (RecordRef & { reference: string; tenantScope: string; verified: boolean; contentHash: string })[]; obligations: readonly RecordRef[]; runId: string; tenantScope: string },
   runner: Runner,
   timeoutMs = 20000
 ) {
   const { createHarnessPlan, evaluateHarnessCycle } = await import("./agent-harness.ts");
   const plan = createHarnessPlan(["evidence", "contract", "gap-risk", "quality"]);
-  if (!input.runId.trim() || !input.tenantScope.trim() || input.evidence.some(item => item.tenantScope !== input.tenantScope || !item.reference.trim() || item.verified !== true)) {
+  if (!input.runId.trim() || !input.tenantScope.trim() || input.evidence.some(item => item.tenantScope !== input.tenantScope || !item.reference.trim() || !/^[a-f0-9]{64}$/i.test(item.contentHash) || item.verified !== true)) {
     throw new Error("Harness review requires explicitly verified, same-tenant source evidence.");
   }
   const result = await executeReview(
@@ -87,7 +87,8 @@ export async function executeHarnessedReview(
     id: record.id,
     reference: record.reference,
     tenantScope: record.tenantScope,
-    verified: record.verified
+    verified: record.verified,
+    contentHash: record.contentHash
   }));
   const stages = [
     { stage: "baseline" as const, state: "passed" as const, reference: "review-input:" + input.runId },
