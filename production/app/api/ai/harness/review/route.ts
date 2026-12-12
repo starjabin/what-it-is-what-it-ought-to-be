@@ -82,12 +82,16 @@ export async function POST(request:Request){
   const rawVersionIds=[...new Set([...evidence.map(item=>item.document_version_id),...obligations.map(item=>item.document_version_id)])];
   if(rawVersionIds.some(id=>typeof id!=="string"||!id))return NextResponse.json({error:"A source revision link is missing."},{status:409});
   const versionIds=rawVersionIds as string[];
+  if(versionIds.length>10)return NextResponse.json({error:"A harness cycle is limited to ten source revisions."},{status:413});
   const {data:versions,error:versionError}=await supabase.from("document_versions")
     .select("id,storage_path,content_hash,byte_size,mime_type,is_current,processing_status,document_id")
     .eq("organization_id",membership.organization_id).eq("is_current",true).eq("processing_status","ready")
     .in("id",versionIds);
   if(versionError||!versions||versions.length!==versionIds.length)return NextResponse.json({error:"Every source revision must be current and marked ready."},{status:409});
 
+  if(versions.some(version=>typeof version.byte_size!=="number"||version.byte_size>20*1024*1024)||versions.reduce((sum,version)=>sum+(version.byte_size||0),0)>50*1024*1024){
+    return NextResponse.json({error:"Verified source payload exceeds the staging harness size budget."},{status:413});
+  }
   const versionById=new Map(versions.map(version=>[version.id,version]));
   const verifiedVersions=new Set<string>();
   try{
@@ -103,7 +107,7 @@ export async function POST(request:Request){
 
   const scopedEvidence=evidence.map(item=>{
     const version=versionById.get(item.document_version_id);
-    if(!version||!verifiedVersions.has(item.document_version_id)||item.content_hash?.toLowerCase()!==version.content_hash?.toLowerCase())return null;
+    if(!version||version.document_id!==item.document_id||!verifiedVersions.has(item.document_version_id)||item.content_hash?.toLowerCase()!==version.content_hash?.toLowerCase())return null;
     return {
       id:item.id,orgId:membership.organization_id,contractId:contract.id,projectId:contract.project_id,
       current:version.is_current,ready:version.processing_status==="ready",
