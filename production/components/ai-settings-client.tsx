@@ -20,14 +20,23 @@ type Settings={
   updated_at:string;
 }|null;
 
-type Tab="models"|"budget"|"data"|"guardrails";
+type Tab="models"|"budget"|"data"|"guardrails"|"harness";
+type HarnessRunView={
+  id:string;status:string;created_at:string;repair_attempts:number;release_authorized:boolean;
+  agents:{agent_id:string;state:string}[];
+  stages:{stage:string;state:string;evidence_reference:string}[];
+  evidenceCount:number;
+};
 
-export function AISettingsClient({orgId,role,initial,monthlyRuns}:{orgId:string;role:string;initial:Settings;monthlyRuns:number}){
+export function AISettingsClient({orgId,role,initial,monthlyRuns,harnessEnabled}:{orgId:string;role:string;initial:Settings;monthlyRuns:number;harnessEnabled:boolean}){
   const [settings,setSettings]=useState(initial);
   const [tab,setTab]=useState<Tab>("models");
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(false);
   const [health,setHealth]=useState<"checking"|"healthy"|"unavailable">("checking");
+  const [harnessRuns,setHarnessRuns]=useState<HarnessRunView[]>([]);
+  const [harnessLoading,setHarnessLoading]=useState(false);
+  const [harnessError,setHarnessError]=useState("");
   const canEdit=["owner","admin"].includes(role);
 
   const cap=settings?.monthly_cap_usd??null;
@@ -50,6 +59,37 @@ export function AISettingsClient({orgId,role,initial,monthlyRuns}:{orgId:string;
   }
 
   useEffect(()=>{void checkHealth()},[]);
+  useEffect(()=>{
+    if(tab!=="harness"||!harnessEnabled)return;
+    let active=true;
+    async function loadHarness(){
+      setHarnessLoading(true);setHarnessError("");
+      const s=createClient();
+      if(!s){if(active){setHarnessError("Workspace database is unavailable.");setHarnessLoading(false)}return}
+      try{
+        const {data:runs,error}=await s.from("ai_harness_runs")
+          .select("id,status,created_at,repair_attempts,release_authorized")
+          .eq("organization_id",orgId).order("created_at",{ascending:false}).limit(10);
+        if(error)throw error;
+        const expanded=await Promise.all((runs||[]).map(async run=>{
+          const [{data:agents,error:agentError},{data:stages,error:stageError},{count:evidenceCount,error:evidenceError}]=await Promise.all([
+            s.from("ai_harness_agent_runs").select("agent_id,state").eq("organization_id",orgId).eq("harness_run_id",run.id),
+            s.from("ai_harness_stage_runs").select("stage,state,evidence_reference").eq("organization_id",orgId).eq("harness_run_id",run.id),
+            s.from("ai_harness_evidence").select("id",{count:"exact",head:true}).eq("organization_id",orgId).eq("harness_run_id",run.id)
+          ]);
+          if(agentError||stageError||evidenceError)throw agentError||stageError||evidenceError;
+          return {...run,agents:agents||[],stages:stages||[],evidenceCount:evidenceCount||0};
+        }));
+        if(active)setHarnessRuns(expanded as HarnessRunView[]);
+      }catch{
+        if(active)setHarnessError("Harness ledger is not available to this workspace role or environment.");
+      }finally{
+        if(active)setHarnessLoading(false);
+      }
+    }
+    void loadHarness();
+    return ()=>{active=false};
+  },[tab,harnessEnabled,orgId]);
 
   async function save(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
@@ -105,6 +145,7 @@ export function AISettingsClient({orgId,role,initial,monthlyRuns}:{orgId:string;
         <button type="button" className={tab==="budget"?"aiRailItem active":"aiRailItem"} onClick={()=>setTab("budget")}><span>◎</span><div><b>Budget</b><small>Usage & alerts</small></div></button>
         <button type="button" className={tab==="data"?"aiRailItem active":"aiRailItem"} onClick={()=>setTab("data")}><span>◇</span><div><b>Data</b><small>Residency & retention</small></div></button>
         <button type="button" className={tab==="guardrails"?"aiRailItem active":"aiRailItem"} onClick={()=>setTab("guardrails")}><span>⬡</span><div><b>Guardrails</b><small>Human control</small></div></button>
+        {harnessEnabled&&<button type="button" className={tab==="harness"?"aiRailItem active":"aiRailItem"} onClick={()=>setTab("harness")}><span>⎔</span><div><b>Harness²</b><small>Agent evidence & runs</small></div></button>}
 
         <div className="aiStudioRailDivider"/>
         <div className="aiStudioMiniStat"><span>AI runs this month</span><b>{monthlyRuns}</b></div>
@@ -157,6 +198,21 @@ export function AISettingsClient({orgId,role,initial,monthlyRuns}:{orgId:string;
             <label className="aiToggleCard"><input type="checkbox" name="redact_personal_data" defaultChecked={settings?.redact_personal_data??true} disabled={!canEdit}/><span><b>Redact personal data</b><small>Apply configured redaction before eligible AI calls.</small></span></label>
           </div>
           <div className="aiInfoStrip"><span>◇</span><p>Customer contract evidence remains inside ContractGap tenant controls. The AI layer receives only the evidence required for the requested task.</p></div>
+        </section>}
+
+        {tab==="harness"&&harnessEnabled&&<section className="aiStudioPanel">
+          <div className="aiPanelHead"><div><span>05</span><h2>Harness² agent ledger</h2></div><span className="aiConnectedBadge locked"><i/> Execution held</span></div>
+          <p className="aiHarnessIntro">Traceable review cycles across specialist agents, lifecycle stages and source fingerprints. A passed cycle never grants release authority.</p>
+          {harnessLoading&&<div className="aiStudioNotice">Loading tenant-scoped Harness² records…</div>}
+          {harnessError&&<div className="aiStudioNotice">{harnessError}</div>}
+          {!harnessLoading&&!harnessError&&harnessRuns.length===0&&<div className="aiHarnessEmpty"><b>No recorded harness cycles</b><p>Execution remains disabled in this staging environment. Upload and process synthetic contract evidence, complete the independent model and budget gates, then authorize a controlled test window.</p></div>}
+          <div className="aiHarnessList">{harnessRuns.map(run=><article className="aiHarnessRun" key={run.id}>
+            <div className="aiHarnessRunHead"><div><b>{run.status==="passed"?"Evidence cycle passed":"Cycle incomplete"}</b><small>{new Date(run.created_at).toLocaleString()} · {run.id}</small></div><span className="aiHarnessTag">{run.status}</span></div>
+            <div className="aiHarnessMetrics"><span>{run.agents.length}/4 agents recorded</span><span>{run.stages.length}/6 stages recorded</span><span>{run.evidenceCount} source references</span><span>{run.repair_attempts}/2 repair attempts</span></div>
+            <div className="aiHarnessStages">{run.stages.map(stage=><span key={stage.stage} data-state={stage.state}>{stage.stage}: {stage.state}</span>)}</div>
+            <div className="aiHarnessAgents">{run.agents.map(agent=><span key={agent.agent_id}>{agent.agent_id}: {agent.state}</span>)}</div>
+            <div className="aiHarnessHuman">Independent human review required · Release authorised: No</div>
+          </article>)}</div>
         </section>}
 
         {tab==="guardrails"&&<section className="aiStudioPanel">
