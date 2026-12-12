@@ -37,6 +37,7 @@ export async function controlledReview(input:Input,deps:{
   assertReviewCapability("propose-under-review");
   const integrity=new Map(input.evidenceIntegrity.map(item=>[item.id,item]));
   if(integrity.size!==input.evidence.length||input.evidence.some(item=>!integrity.has(item.id)))throw Error("Evidence integrity metadata is incomplete or duplicated.");
+  if(input.evidenceIntegrity.some(item=>item.tenantScope!==input.scope.orgId||item.verified!==true||!item.reference.trim()||!/^[a-f0-9]{64}$/i.test(item.contentHash)))throw Error("Source fingerprint is unverified or outside the active workspace.");
   reason="policy";requireExecutionEnabled(deps.checkStop());deps.checkPolicy();
   reason="firewall";
   const evidence=input.evidence.map(({id,text})=>({id,text}));
