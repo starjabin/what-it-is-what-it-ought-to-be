@@ -23,6 +23,7 @@ export type HarnessEvidence = {
   reference: string;
   tenantScope: string;
   verified: boolean;
+  contentHash: string;
 };
 
 export type AgentObservation = {
@@ -83,7 +84,7 @@ export function evaluateHarnessCycle(input: HarnessCycleInput) {
 
   const evidenceById = new Map<string, HarnessEvidence>();
   for (const item of input.evidence) {
-    if (!nonBlank(item.id) || !nonBlank(item.reference) || evidenceById.has(item.id)) {
+    if (!nonBlank(item.id) || !nonBlank(item.reference) || !/^[a-f0-9]{64}$/i.test(item.contentHash) || item.verified !== true || evidenceById.has(item.id)) {
       throw new Error("Evidence identifiers and references must be unique and non-empty.");
     }
     if (item.tenantScope !== input.tenantScope) throw new Error("Cross-tenant evidence is not permitted.");
