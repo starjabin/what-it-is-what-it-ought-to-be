@@ -4,6 +4,7 @@ import {eventRecord,requireExecutionEnabled,type AuditSink} from "./security-eve
 import {reserveExecution,invokeReserved,type Rpc} from "../ai/execution-reservation.ts";
 import {executeHarnessedReview} from "../ai/review-orchestrator.ts";
 import {evaluateHarnessCycle,type HarnessCycleInput} from "../ai/agent-harness.ts";
+import {persistHarnessCycle} from "../ai/persist-harness-cycle.ts";
 
 type Result=Awaited<ReturnType<typeof executeHarnessedReview>>;
 type IntegrityRecord={id:string;reference:string;tenantScope:string;verified:boolean;contentHash:string};
@@ -26,7 +27,7 @@ export async function controlledReview(input:Input,deps:{
  providerId:string;
  checkPolicy:()=>void;
  checkStop:()=>{environment:string;enabled:boolean;emergencyStop:boolean};
- commit:(jobId:string,result:Result,ledger:HarnessCycleInput)=>Promise<void>;
+
 }):Promise<Result>{
  const ids={requestId:input.requestId,orgId:input.scope.orgId,actorId:input.verifiedActorId};
  const emit=(event:Parameters<typeof eventRecord>[1],reason:Parameters<typeof eventRecord>[2])=>deps.audit(eventRecord(ids,event,reason));
@@ -74,7 +75,7 @@ export async function controlledReview(input:Input,deps:{
       :stage)
    };
    const finalResult={...result,harness:evaluateHarnessCycle(ledger),ledgerInput:ledger};
-   await deps.commit(r.jobId,finalResult,ledger);
+   await persistHarnessCycle(deps.rpc,{...ledger,contractId:input.contract.id});
    committed=true;
    try { await emit("completed","none"); } catch { throw Error("Committed review; audit reconciliation required"); }
    return finalResult;
