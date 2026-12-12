@@ -54,7 +54,7 @@ test("Harness² evaluates the real specialist cycle and keeps unconnected phases
 
 test("Harness² does not promote ungrounded specialist output",async()=>{
   const {executeHarnessedReview}=await import("../lib/ai/review-orchestrator.ts");
-  const evidence=[{...input.evidence[0],reference:"document-version:fixture-v1/page:4",tenantScope:"tenant-fixture-a",verified:true}];
+  const evidence=[{...input.evidence[0],reference:"document-version:fixture-v1/page:4",tenantScope:"tenant-fixture-a",verified:true,contentHash:"a".repeat(64)}];
   const result=await executeHarnessedReview({...input,evidence,runId:"run-staging-002",tenantScope:"tenant-fixture-a"},async()=>({...valid,evidenceIds:[],obligationIds:[]}));
   assert.equal(result.harness.status,"incomplete");
   assert.deepEqual(result.harness.blockedAgents,["evidence","contract","gap-risk","quality"]);
