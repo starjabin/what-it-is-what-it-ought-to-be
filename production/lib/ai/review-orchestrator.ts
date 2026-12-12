@@ -1,4 +1,6 @@
 /** Staging-only orchestration core. No database writes or approval tools. */
+import { createHarnessPlan, evaluateHarnessCycle, type HarnessCycleInput } from "./agent-harness.ts";
+
 export type Role = "evidence" | "contract" | "gap-risk" | "quality";
 export type RecordRef = { id: string; text: string };
 export type Review = { summary: string; evidenceIds: string[]; obligationIds: string[]; missing: string[] };
@@ -59,7 +61,6 @@ export async function executeHarnessedReview(
   runner: Runner,
   timeoutMs = 20000
 ) {
-  const { createHarnessPlan, evaluateHarnessCycle } = await import("./agent-harness.ts");
   const plan = createHarnessPlan(["evidence", "contract", "gap-risk", "quality"]);
   if (!input.runId.trim() || !input.tenantScope.trim() || input.evidence.some(item => item.tenantScope !== input.tenantScope || !item.reference.trim() || !/^[a-f0-9]{64}$/i.test(item.contentHash) || item.verified !== true)) {
     throw new Error("Harness review requires explicitly verified, same-tenant source evidence.");
@@ -98,7 +99,7 @@ export async function executeHarnessedReview(
     { stage: "improve" as const, state: result.reviews.quality.missing.length === 0 ? "passed" as const : "not-tested" as const, reference: result.reviews.quality.missing.length === 0 ? "quality-review:no-repair-required" : "bounded-repair:not-executed" },
     { stage: "record" as const, state: "not-tested" as const, reference: "awaiting:atomic-harness-ledger-commit" }
   ];
-  const ledgerInput = {
+  const ledgerInput: HarnessCycleInput = {
     runId: input.runId,
     tenantScope: input.tenantScope,
     plannedAgents: plan.plannedAgents,
