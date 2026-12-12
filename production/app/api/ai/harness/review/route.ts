@@ -72,9 +72,9 @@ export async function POST(request:Request){
 
   const [{data:evidence,error:evidenceError},{data:obligations,error:obligationError}]=await Promise.all([
     supabase.from("evidence").select("id,document_id,document_version_id,source_locator,excerpt,content_hash")
-      .eq("organization_id",membership.organization_id).eq("contract_id",contract.id).limit(100),
+      .eq("organization_id",membership.organization_id).eq("project_id",contract.project_id).eq("contract_id",contract.id).limit(100),
     supabase.from("obligations").select("id,document_version_id,obligation_text,source_locator")
-      .eq("organization_id",membership.organization_id).eq("contract_id",contract.id).limit(100)
+      .eq("organization_id",membership.organization_id).eq("project_id",contract.project_id).eq("contract_id",contract.id).limit(100)
   ]);
   if(evidenceError||obligationError)return NextResponse.json({error:"Contract evidence could not be loaded."},{status:503});
   if(!evidence?.length||!obligations?.length)return NextResponse.json({error:"Reviewed evidence and obligations are both required before a harness cycle."},{status:409});
@@ -89,6 +89,13 @@ export async function POST(request:Request){
     .in("id",versionIds);
   if(versionError||!versions||versions.length!==versionIds.length)return NextResponse.json({error:"Every source revision must be current and marked ready."},{status:409});
 
+  const documentIds=[...new Set(versions.map(version=>version.document_id))];
+  const {data:documents,error:documentsError}=await supabase.from("documents")
+    .select("id,contract_id,project_id,current_version_id").eq("organization_id",membership.organization_id)
+    .eq("contract_id",contract.id).eq("project_id",contract.project_id).in("id",documentIds);
+  if(documentsError||!documents||documents.length!==documentIds.length||versions.some(version=>documents.find(document=>document.id===version.document_id)?.current_version_id!==version.id)){
+    return NextResponse.json({error:"A source revision is not the current revision of a document in this contract."},{status:409});
+  }
   if(versions.some(version=>typeof version.byte_size!=="number"||version.byte_size>20*1024*1024)||versions.reduce((sum,version)=>sum+(version.byte_size||0),0)>50*1024*1024){
     return NextResponse.json({error:"Verified source payload exceeds the staging harness size budget."},{status:413});
   }
