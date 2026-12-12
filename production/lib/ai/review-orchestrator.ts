@@ -95,10 +95,10 @@ export async function executeHarnessedReview(
     { stage: "probe" as const, state: "passed" as const, reference: "specialist-calls:" + result.calls },
     { stage: "evaluate" as const, state: "passed" as const, reference: "gap-review:" + input.runId },
     { stage: "compare" as const, state: result.grounded ? "passed" as const : "failed" as const, reference: "quality-review:" + input.runId },
-    { stage: "improve" as const, state: "not-tested" as const, reference: "not-connected:bounded-repair" },
-    { stage: "record" as const, state: "not-tested" as const, reference: "not-connected:durable-harness-ledger" }
+    { stage: "improve" as const, state: result.reviews.quality.missing.length === 0 ? "passed" as const : "not-tested" as const, reference: result.reviews.quality.missing.length === 0 ? "quality-review:no-repair-required" : "bounded-repair:not-executed" },
+    { stage: "record" as const, state: "not-tested" as const, reference: "awaiting:atomic-harness-ledger-commit" }
   ];
-  const harness = evaluateHarnessCycle({
+  const ledgerInput = {
     runId: input.runId,
     tenantScope: input.tenantScope,
     plannedAgents: plan.plannedAgents,
@@ -106,6 +106,7 @@ export async function executeHarnessedReview(
     evidence,
     stages,
     repairAttempts: 0
-  });
-  return { ...result, harness };
+  };
+  const harness = evaluateHarnessCycle(ledgerInput);
+  return { ...result, harness, ledgerInput };
 }
