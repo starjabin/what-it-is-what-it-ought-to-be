@@ -661,6 +661,20 @@
         "privacy-and-authorization"
       ],
       "notes": "Staging identity candidate. Live provider not yet configured."
+    },
+    {
+      "path": "app/api/ai/harness/review/route.ts",
+      "scope": "tenant-api",
+      "status": "not-accepted",
+      "ownerRole": "Backend Security",
+      "requiredEvidence": [
+        "AAL2-authenticated tenant membership",
+        "contract data-classification gate",
+        "source revision SHA-256 verification",
+        "controlled reservation and per-call debit",
+        "Harness² durable ledger and independent review"
+      ],
+      "notes": "Staging-only API; feature flag disabled and emergency stop engaged pending independent acceptance."
     }
   ]
 }
