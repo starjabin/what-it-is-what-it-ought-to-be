@@ -79,8 +79,9 @@ export async function POST(request:Request){
   if(evidenceError||obligationError)return NextResponse.json({error:"Contract evidence could not be loaded."},{status:503});
   if(!evidence?.length||!obligations?.length)return NextResponse.json({error:"Reviewed evidence and obligations are both required before a harness cycle."},{status:409});
 
-  const versionIds=[...new Set([...evidence.map(item=>item.document_version_id),...obligations.map(item=>item.document_version_id)])];
-  if(versionIds.some(id=>!id))return NextResponse.json({error:"A source revision link is missing."},{status:409});
+  const rawVersionIds=[...new Set([...evidence.map(item=>item.document_version_id),...obligations.map(item=>item.document_version_id)])];
+  if(rawVersionIds.some(id=>typeof id!=="string"||!id))return NextResponse.json({error:"A source revision link is missing."},{status:409});
+  const versionIds=rawVersionIds as string[];
   const {data:versions,error:versionError}=await supabase.from("document_versions")
     .select("id,storage_path,content_hash,byte_size,mime_type,is_current,processing_status,document_id")
     .eq("organization_id",membership.organization_id).eq("is_current",true).eq("processing_status","ready")
