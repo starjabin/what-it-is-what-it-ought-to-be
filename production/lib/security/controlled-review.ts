@@ -2,16 +2,31 @@ import {authorizeReview,assertReviewCapability,type Scope,type ScopedRecord} fro
 import {assertSafePayload} from "./ai-firewall.ts";
 import {eventRecord,requireExecutionEnabled,type AuditSink} from "./security-events.ts";
 import {reserveExecution,invokeReserved,type Rpc} from "../ai/execution-reservation.ts";
-import {executeReview,type Runner} from "../ai/review-orchestrator.ts";
-type Result=Awaited<ReturnType<typeof executeReview>>;
-type Input={scope:Scope;verifiedActorId:string;contract:{id:string;orgId:string;projectId:string};evidence:ScopedRecord[];obligations:ScopedRecord[];requestId:string};
-/** Explicit dependency boundary: use only a server-owned identity, scoped data reader, policy, durable RPC and atomic commit.
- * Provider runner must be a raw, no-tool adapter (no additional debit); this service charges each specialist.
- * Synthetic staging only until a real authentication binding, approved model and atomic backend are accepted.
- */
+import {executeHarnessedReview} from "../ai/review-orchestrator.ts";
+import {evaluateHarnessCycle,type HarnessCycleInput} from "../ai/agent-harness.ts";
+
+type Result=Awaited<ReturnType<typeof executeHarnessedReview>>;
+type IntegrityRecord={id:string;reference:string;tenantScope:string;verified:boolean;contentHash:string};
+type Input={
+ scope:Scope;
+ verifiedActorId:string;
+ contract:{id:string;orgId:string;projectId:string};
+ evidence:ScopedRecord[];
+ obligations:ScopedRecord[];
+ evidenceIntegrity:readonly IntegrityRecord[];
+ requestId:string
+};
+
+/** Server-owned, synthetic staging transaction. The commit adapter must persist the
+ * candidate and supplied Harness² ledger in one database transaction. */
 export async function controlledReview(input:Input,deps:{
- rpc:Rpc;audit:AuditSink;provider:Runner;providerId:string;checkPolicy:()=>void;checkStop:()=>{environment:string;enabled:boolean;emergencyStop:boolean};
- commit:(jobId:string,result:Result)=>Promise<void>;
+ rpc:Rpc;
+ audit:AuditSink;
+ provider:Parameters<typeof executeHarnessedReview>[1];
+ providerId:string;
+ checkPolicy:()=>void;
+ checkStop:()=>{environment:string;enabled:boolean;emergencyStop:boolean};
+ commit:(jobId:string,result:Result,ledger:HarnessCycleInput)=>Promise<void>;
 }):Promise<Result>{
  const ids={requestId:input.requestId,orgId:input.scope.orgId,actorId:input.verifiedActorId};
  const emit=(event:Parameters<typeof eventRecord>[1],reason:Parameters<typeof eventRecord>[2])=>deps.audit(eventRecord(ids,event,reason));
@@ -20,9 +35,12 @@ export async function controlledReview(input:Input,deps:{
  try{
   authorizeReview(input.scope,input.verifiedActorId,input.contract,[...input.evidence,...input.obligations]);
   assertReviewCapability("propose-under-review");
+  const integrity=new Map(input.evidenceIntegrity.map(item=>[item.id,item]));
+  if(integrity.size!==input.evidence.length||input.evidence.some(item=>!integrity.has(item.id)))throw Error("Evidence integrity metadata is incomplete or duplicated.");
   reason="policy";requireExecutionEnabled(deps.checkStop());deps.checkPolicy();
   reason="firewall";
-  const evidence=input.evidence.map(({id,text})=>({id,text})),obligations=input.obligations.map(({id,text})=>({id,text}));
+  const evidence=input.evidence.map(({id,text})=>({id,text}));
+  const obligations=input.obligations.map(({id,text})=>({id,text}));
   assertSafePayload({evidence,obligations});
   await emit("authorized","none");
   reason="allowance";
@@ -30,22 +48,35 @@ export async function controlledReview(input:Input,deps:{
   try{
    await emit("reserved","none");
    reason="provider";
-   const result=await executeReview({evidence,obligations},async task=>{
+   const result=await executeHarnessedReview({
+    evidence:input.evidence.map(record=>{
+      const source=integrity.get(record.id)!;
+      return {id:record.id,text:record.text,reference:source.reference,tenantScope:source.tenantScope,verified:source.verified,contentHash:source.contentHash};
+    }),
+    obligations,
+    runId:r.jobId,
+    tenantScope:input.scope.orgId
+   },async task=>{
     requireExecutionEnabled(deps.checkStop());deps.checkPolicy();assertSafePayload({evidence:task.evidence,obligations:task.obligations,prior:task.prior});
     await emit("dispatch","none");
-    // Recheck immediately before external call; a durable database debit is still required.
     return invokeReserved(r,deps.providerId,task.signal,async()=>{
      requireExecutionEnabled(deps.checkStop());deps.checkPolicy();
      const output=await deps.provider(task);assertSafePayload(output);return output;
     });
    });
-   reason="persistence";
    if(!result.grounded)throw Error("Review not grounded");
-   await deps.commit(r.jobId,result);
+   reason="persistence";
+   const ledger:HarnessCycleInput={
+    ...result.ledgerInput,
+    stages:result.ledgerInput.stages.map(stage=>stage.stage==="record"
+      ?{...stage,state:"passed",reference:"atomic-ledger-commit:"+r.jobId}
+      :stage)
+   };
+   const finalResult={...result,harness:evaluateHarnessCycle(ledger),ledgerInput:ledger};
+   await deps.commit(r.jobId,finalResult,ledger);
    committed=true;
-   // A completion audit failure is an explicit reconciliation error, not a refund or failed commit.
    try { await emit("completed","none"); } catch { throw Error("Committed review; audit reconciliation required"); }
-   return result;
+   return finalResult;
   }catch(e){if(!committed)await r.fail();throw e;}
  }catch(e){if(!committed)await emit("blocked",reason);throw e;}
 }
