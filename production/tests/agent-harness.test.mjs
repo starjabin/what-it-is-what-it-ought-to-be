@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHarnessPlan, evaluateHarnessCycle, HARNESS_STAGES } from "../lib/ai/agent-harness.ts";
 
 const plannedAgents = ["evidence", "contract", "gap-risk", "quality"];
-const evidence = [{ id: "ev-1", reference: "fixture://evidence/1", tenantScope: "tenant-a", verified: true }];
+const evidence = [{ id: "ev-1", reference: "fixture://evidence/1", tenantScope: "tenant-a", verified: true, contentHash: "a".repeat(64) }];
 const observations = plannedAgents.map(agent => ({
   agent,
   state: "completed",
@@ -56,7 +56,7 @@ test("cross-tenant and unverified evidence are rejected", () => {
   assert.throws(() => evaluateHarnessCycle(crossTenant), /Cross-tenant/);
   const unverified = input();
   unverified.evidence[0] = { ...unverified.evidence[0], verified: false };
-  assert.throws(() => evaluateHarnessCycle(unverified), /observation failed/);
+  assert.throws(() => evaluateHarnessCycle(unverified), /Evidence identifiers/);
 });
 
 test("duplicate agents, missing stage records and excess repairs are rejected", () => {
