@@ -10,6 +10,6 @@ export default async function AIConfiguration(){
   ]);
 
   return <AppShell organizationName={w.organization?.name||"Workspace"}>
-    <AISettingsClient orgId={w.orgId} role={w.role} initial={settings} monthlyRuns={runs||0}/>
+    <AISettingsClient orgId={w.orgId} role={w.role} initial={settings} monthlyRuns={runs||0} harnessEnabled={process.env.GAP_AI_ENVIRONMENT==="staging"}/>
   </AppShell>
 }
