@@ -46,7 +46,7 @@ test("Harness² evaluates the real specialist cycle and keeps unconnected phases
   assert.equal(result.calls,4);
   assert.equal(result.harness.status,"incomplete");
   assert.deepEqual(result.harness.blockedAgents,[]);
-  assert.deepEqual(result.harness.incompleteStages,["improve","record"]);
+  assert.deepEqual(result.harness.incompleteStages,["record"]);
   assert.equal(result.harness.requiresIndependentReview,false);
   assert.equal(result.harness.productionMutation,false);
   assert.equal(result.harness.releaseAuthorized,false);
