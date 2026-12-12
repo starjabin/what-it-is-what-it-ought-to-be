@@ -43,7 +43,7 @@ export async function controlledReview(input:Input,deps:{
   reason="firewall";
   const evidence=input.evidence.map(({id,text})=>({id,text}));
   const obligations=input.obligations.map(({id,text})=>({id,text}));
-  assertSafePayload({evidence,obligations});
+  assertSafePayload({evidence,obligations,evidenceIntegrity:input.evidenceIntegrity});
   await emit("authorized","none");
   reason="allowance";
   const r=await reserveExecution(deps.rpc,{contractId:input.contract.id,verifiedActorId:input.verifiedActorId,requestId:input.requestId,attempts:4});
