@@ -82,8 +82,32 @@ revoke all on public.ai_harness_runs from anon, authenticated;
 revoke all on public.ai_harness_agent_runs from anon, authenticated;
 revoke all on public.ai_harness_stage_runs from anon, authenticated;
 revoke all on public.ai_harness_evidence from anon, authenticated;
-grant select on public.ai_harness_runs, public.ai_harness_agent_runs,
+grant select, insert on public.ai_harness_runs, public.ai_harness_agent_runs,
   public.ai_harness_stage_runs, public.ai_harness_evidence to authenticated;
+
+drop policy if exists ai_harness_runs_append on public.ai_harness_runs;
+create policy ai_harness_runs_append on public.ai_harness_runs
+  for insert to authenticated with check (
+    actor_user_id = (select auth.uid())
+    and (select auth.jwt()->>'aal') = 'aal2'
+    and private.can_contribute_core(organization_id)
+    and release_authorized = false
+  );
+drop policy if exists ai_harness_agents_append on public.ai_harness_agent_runs;
+create policy ai_harness_agents_append on public.ai_harness_agent_runs
+  for insert to authenticated with check (
+    (select auth.jwt()->>'aal') = 'aal2' and private.can_contribute_core(organization_id)
+  );
+drop policy if exists ai_harness_stages_append on public.ai_harness_stage_runs;
+create policy ai_harness_stages_append on public.ai_harness_stage_runs
+  for insert to authenticated with check (
+    (select auth.jwt()->>'aal') = 'aal2' and private.can_contribute_core(organization_id)
+  );
+drop policy if exists ai_harness_evidence_append on public.ai_harness_evidence;
+create policy ai_harness_evidence_append on public.ai_harness_evidence
+  for insert to authenticated with check (
+    (select auth.jwt()->>'aal') = 'aal2' and private.can_contribute_core(organization_id)
+  );
 
 create or replace function public.record_harness_cycle(
   p_organization uuid,
@@ -96,7 +120,7 @@ create or replace function public.record_harness_cycle(
   p_evidence jsonb
 ) returns uuid
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
