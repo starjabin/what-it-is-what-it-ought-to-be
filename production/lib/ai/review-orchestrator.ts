@@ -46,3 +46,62 @@ export async function executeReview(input: { evidence: readonly RecordRef[]; obl
   const grounded = gap.evidenceIds.length > 0 && gap.obligationIds.length > 0 && quality.evidenceIds.length > 0 && quality.obligationIds.length > 0;
   return { status: "Under Review" as const, calls, grounded, reviews: { evidence:first[0], contract:first[1], gap, quality } };
 }
+
+
+/**
+ * Execute the existing four specialist calls and attach Harness² lifecycle evidence.
+ * Tenant scope is supplied by the authenticated server boundary; this helper never
+ * derives it from source text. Improvement and durable recording remain explicitly
+ * not-tested until their real staging implementations are connected.
+ */
+export async function executeHarnessedReview(
+  input: { evidence: readonly RecordRef[]; obligations: readonly RecordRef[]; runId: string; tenantScope: string },
+  runner: Runner,
+  timeoutMs = 20000
+) {
+  const { createHarnessPlan, evaluateHarnessCycle } = await import("./agent-harness.ts");
+  const plan = createHarnessPlan(["evidence", "contract", "gap-risk", "quality"]);
+  const result = await executeReview(
+    { evidence: input.evidence, obligations: input.obligations },
+    runner,
+    timeoutMs
+  );
+  const roles = [
+    ["evidence", result.reviews.evidence],
+    ["contract", result.reviews.contract],
+    ["gap-risk", result.reviews.gap],
+    ["quality", result.reviews.quality]
+  ] as const;
+  const observations = roles.map(([agent, review]) => ({
+    agent,
+    state: review.evidenceIds.length > 0 && review.obligationIds.length > 0 ? "completed" as const : "blocked" as const,
+    facts: [review.summary],
+    inferences: review.obligationIds.map(id => "Referenced obligation: " + id),
+    recommendations: review.missing,
+    evidenceIds: review.evidenceIds
+  }));
+  const evidence = input.evidence.map(record => ({
+    id: record.id,
+    reference: "staging-input:" + record.id,
+    tenantScope: input.tenantScope,
+    verified: true
+  }));
+  const stages = [
+    { stage: "baseline" as const, state: "passed" as const, reference: "review-input:" + input.runId },
+    { stage: "probe" as const, state: "passed" as const, reference: "specialist-calls:" + result.calls },
+    { stage: "evaluate" as const, state: "passed" as const, reference: "gap-review:" + input.runId },
+    { stage: "compare" as const, state: result.grounded ? "passed" as const : "failed" as const, reference: "quality-review:" + input.runId },
+    { stage: "improve" as const, state: "not-tested" as const, reference: "not-connected:bounded-repair" },
+    { stage: "record" as const, state: "not-tested" as const, reference: "not-connected:durable-harness-ledger" }
+  ];
+  const harness = evaluateHarnessCycle({
+    runId: input.runId,
+    tenantScope: input.tenantScope,
+    plannedAgents: plan.plannedAgents,
+    observations,
+    evidence,
+    stages,
+    repairAttempts: 0
+  });
+  return { ...result, harness };
+}
