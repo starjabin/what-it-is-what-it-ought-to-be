@@ -214,14 +214,14 @@ export async function POST(request:Request){
     for(const c of clauses??[]){
       evidenceRows.push({
         organization_id:doc.organization_id,project_id:doc.project_id,contract_id:doc.contract_id,
-        document_id:doc.id,document_version_id:versionId,clause_id:c.id,source_type:"contract_clause",
+        document_id:doc.id,document_version_id:versionId,content_hash:version.content_hash,clause_id:c.id,source_type:"contract_clause",
         source_locator:c.source_locator,excerpt:c.clause_text.slice(0,4000),evidence_kind:"source",created_by:userId
       });
     }
     for(const o of obligations??[]){
       evidenceRows.push({
         organization_id:doc.organization_id,project_id:doc.project_id,contract_id:doc.contract_id,
-        document_id:doc.id,document_version_id:versionId,clause_id:o.clause_id,obligation_id:o.id,
+        document_id:doc.id,document_version_id:versionId,content_hash:version.content_hash,clause_id:o.clause_id,obligation_id:o.id,
         source_type:"contract_obligation",source_locator:o.source_locator,
         excerpt:o.obligation_text.slice(0,4000),evidence_kind:"source",created_by:userId
       });
