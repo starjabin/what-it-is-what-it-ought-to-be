@@ -37,3 +37,24 @@ test("mutating one runner input cannot alter the other or original",async()=>{
   await executeReview(input,async t=>{assert.equal(t.evidence[0].text,"650 mm");t.evidence[0].text="changed";return valid;});
   assert.equal(input.evidence[0].text,"650 mm");
 });
+
+
+test("Harness² evaluates the real specialist cycle and keeps unconnected phases incomplete",async()=>{
+  const {executeHarnessedReview}=await import("../lib/ai/review-orchestrator.ts");
+  const result=await executeHarnessedReview({...input,runId:"run-staging-001",tenantScope:"tenant-fixture-a"},async()=>valid);
+  assert.equal(result.calls,4);
+  assert.equal(result.harness.status,"incomplete");
+  assert.deepEqual(result.harness.blockedAgents,[]);
+  assert.deepEqual(result.harness.incompleteStages,["improve","record"]);
+  assert.equal(result.harness.requiresIndependentReview,false);
+  assert.equal(result.harness.productionMutation,false);
+  assert.equal(result.harness.releaseAuthorized,false);
+});
+
+test("Harness² does not promote ungrounded specialist output",async()=>{
+  const {executeHarnessedReview}=await import("../lib/ai/review-orchestrator.ts");
+  const result=await executeHarnessedReview({...input,runId:"run-staging-002",tenantScope:"tenant-fixture-a"},async()=>({...valid,evidenceIds:[],obligationIds:[]}));
+  assert.equal(result.harness.status,"incomplete");
+  assert.deepEqual(result.harness.blockedAgents,["evidence","contract","gap-risk","quality"]);
+  assert.equal(result.harness.releaseAuthorized,false);
+});
