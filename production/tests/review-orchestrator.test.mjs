@@ -41,7 +41,8 @@ test("mutating one runner input cannot alter the other or original",async()=>{
 
 test("Harness² evaluates the real specialist cycle and keeps unconnected phases incomplete",async()=>{
   const {executeHarnessedReview}=await import("../lib/ai/review-orchestrator.ts");
-  const result=await executeHarnessedReview({...input,runId:"run-staging-001",tenantScope:"tenant-fixture-a"},async()=>valid);
+  const evidence=[{...input.evidence[0],reference:"document-version:fixture-v1/page:4",tenantScope:"tenant-fixture-a",verified:true}];
+  const result=await executeHarnessedReview({...input,evidence,runId:"run-staging-001",tenantScope:"tenant-fixture-a"},async()=>valid);
   assert.equal(result.calls,4);
   assert.equal(result.harness.status,"incomplete");
   assert.deepEqual(result.harness.blockedAgents,[]);
@@ -53,8 +54,17 @@ test("Harness² evaluates the real specialist cycle and keeps unconnected phases
 
 test("Harness² does not promote ungrounded specialist output",async()=>{
   const {executeHarnessedReview}=await import("../lib/ai/review-orchestrator.ts");
-  const result=await executeHarnessedReview({...input,runId:"run-staging-002",tenantScope:"tenant-fixture-a"},async()=>({...valid,evidenceIds:[],obligationIds:[]}));
+  const evidence=[{...input.evidence[0],reference:"document-version:fixture-v1/page:4",tenantScope:"tenant-fixture-a",verified:true}];
+  const result=await executeHarnessedReview({...input,evidence,runId:"run-staging-002",tenantScope:"tenant-fixture-a"},async()=>({...valid,evidenceIds:[],obligationIds:[]}));
   assert.equal(result.harness.status,"incomplete");
   assert.deepEqual(result.harness.blockedAgents,["evidence","contract","gap-risk","quality"]);
   assert.equal(result.harness.releaseAuthorized,false);
+});
+
+
+test("Harness² rejects caller-asserted evidence without explicit integrity and tenant scope",async()=>{
+  const {executeHarnessedReview}=await import("../lib/ai/review-orchestrator.ts");
+  await assert.rejects(executeHarnessedReview({...input,runId:"run-staging-003",tenantScope:"tenant-fixture-a"},async()=>valid),/explicitly verified/);
+  await assert.rejects(executeHarnessedReview({...input,evidence:[{...input.evidence[0],reference:"source",tenantScope:"tenant-fixture-b",verified:true}],runId:"run-staging-004",tenantScope:"tenant-fixture-a"},async()=>valid),/explicitly verified/);
+  await assert.rejects(executeHarnessedReview({...input,evidence:[{...input.evidence[0],reference:"source",tenantScope:"tenant-fixture-a",verified:false}],runId:"run-staging-005",tenantScope:"tenant-fixture-a"},async()=>valid),/explicitly verified/);
 });
